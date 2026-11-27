@@ -19,13 +19,18 @@ jobs:
           mkdir -p ~/.local/share/godot ~/.config/godot ~/.android
           cp -rn /root/.local/share/godot/* ~/.local/share/godot/ || true
 
+          rm -f ~/.android/debug.keystore
           keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android \
             -keystore ~/.android/debug.keystore -storepass android \
-            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12
+            -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -storetype JKS
 
           JAVA_PATH=$(dirname $(dirname $(readlink -f $(which javac))))
           SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
           KEYSTORE_PATH="$(realpath ~/.android/debug.keystore)"
+
+          echo "JAVA_PATH=${JAVA_PATH}"
+          echo "SDK_PATH=${SDK_PATH}"
+          echo "KEYSTORE_PATH=${KEYSTORE_PATH}"
 
           cat <<EOF > ~/.config/godot/editor_settings-4.3.tres
           [gd_resource type="EditorSettings" format=3]
@@ -43,6 +48,10 @@ jobs:
           godot --headless --verbose --import --quit || true
 
       - name: Export Android Debug APK
+        env:
+          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /github/home/.android/debug.keystore
+          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
+          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
           godot --headless --verbose --export-debug "Android" build/CozyGladeDemo-debug.apk
