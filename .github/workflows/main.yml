@@ -14,7 +14,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Templates, Keystore and Editor Settings
+      - name: Setup Templates, Keystore and Project Config
         run: |
           mkdir -p ~/.local/share/godot ~/.config/godot ~/.android
           cp -rn /root/.local/share/godot/* ~/.local/share/godot/ || true
@@ -28,10 +28,6 @@ jobs:
           SDK_PATH="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/lib/android-sdk}}"
           KEYSTORE_PATH="$(realpath ~/.android/debug.keystore)"
 
-          echo "JAVA_PATH=${JAVA_PATH}"
-          echo "SDK_PATH=${SDK_PATH}"
-          echo "KEYSTORE_PATH=${KEYSTORE_PATH}"
-
           cat <<EOF > ~/.config/godot/editor_settings-4.3.tres
           [gd_resource type="EditorSettings" format=3]
 
@@ -43,15 +39,25 @@ jobs:
           export/android/debug_keystore_pass = "android"
           EOF
 
+          # Enable ETC2/ASTC texture compression required for Android export
+          if ! grep -q "import_etc2_astc" project.godot; then
+            echo 'textures/vram_compression/import_etc2_astc=true' >> project.godot
+          fi
+
+          # Write debug keystore directly into export_presets.cfg
+          if ! grep -q "keystore/debug=" export_presets.cfg; then
+            cat <<EOF >> export_presets.cfg
+          keystore/debug="${KEYSTORE_PATH}"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
+          EOF
+          fi
+
       - name: Import project resources
         run: |
           godot --headless --verbose --import --quit || true
 
       - name: Export Android Debug APK
-        env:
-          GODOT_ANDROID_KEYSTORE_DEBUG_PATH: /github/home/.android/debug.keystore
-          GODOT_ANDROID_KEYSTORE_DEBUG_USER: androiddebugkey
-          GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
           godot --headless --verbose --export-debug "Android" build/CozyGladeDemo-debug.apk
